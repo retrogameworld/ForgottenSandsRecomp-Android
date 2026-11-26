@@ -2,6 +2,19 @@
 
 All releases of Forgotten Sands Android Recomp. The newest version is at the top.
 
+## 1.1 (2026-11-26)
+
+- Fixed: walls, floors and stairs of some rooms were invisible later in the game (you saw the desert backdrop
+  through them; first seen in the courtyard after the gate). Reported on a Poco F5 (GitHub issue #2), reproduced
+  and fixed on the AYN Odin 3.
+- Fixed: the game's memory filled up as you played on, which could make level parts go missing or crash the game after
+  a few minutes in some areas. It now uses about half as much of the console's memory.
+- If your GPU or its driver lacks something the game needs, the game now says so on screen (and in
+  `ForgottenSandsRecomp.log`) instead of staying on a black screen (GitHub issue #1, Retroid Pocket 5). A GPU that
+  stops responding is reported the same way instead of freezing.
+- If unpacking the disc image is interrupted (app closed, phone asleep), the half-unpacked files are no longer used;
+  the app asks for the disc image again. The screen stays on while unpacking.
+
 ## 1.0 (2026-11-25)
 
 First Android release.

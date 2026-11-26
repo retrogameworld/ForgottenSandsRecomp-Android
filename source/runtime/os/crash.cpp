@@ -179,6 +179,7 @@ void InstallCrashHandler()
     sigaction(SIGBUS, &sa, nullptr);
     sigaction(SIGILL, &sa, nullptr);
     sigaction(SIGFPE, &sa, nullptr);
+    sigaction(SIGABRT, &sa, nullptr); // Step 38: an abort() in the GPU driver / C++ library is logged too
 }
 
 // Step 37: see the Windows version above

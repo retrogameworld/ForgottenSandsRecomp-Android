@@ -43,5 +43,6 @@ namespace os::logger
     void Init(const std::filesystem::path& logFile = {});
     void Log(const std::string_view str, ELogType type = ELogType::None, const char* func = nullptr);
     void Flush();
+    void CaptureStderr(); // Step 38 (Android): lines written to stderr (plume's Vulkan errors) go into the log
     void Reopen(const std::filesystem::path& logFile); // closes the current log file, starts a new one
 }

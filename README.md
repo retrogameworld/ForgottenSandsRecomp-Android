@@ -1,6 +1,6 @@
 # Forgotten Sands Android Recomp
 
-**Version 1.0** - see the [changelog](CHANGELOG.md).
+**Version 1.1** - see the [changelog](CHANGELOG.md).
 
 An unofficial native **Android** port of **Prince of Persia: The Forgotten Sands** (Xbox 360), made by static
 recompilation. The game's Xbox 360 program was translated into native ARM64 code, and the console's graphics, sound,
@@ -24,7 +24,8 @@ Entertainment.
 
 ## Requirements
 
-- Android 11 or newer, 64-bit ARM, Vulkan 1.1
+- Android 11 or newer, 64-bit ARM, a Vulkan GPU with 64-bit shader integers and buffer device address (the Adreno
+  7xx / 8xx and Samsung Xclipse GPUs have them; if yours does not, the game says so at start)
 - About 6 GB of free space (about 13 GB during the first setup while the `.iso` is also on the device)
 - Your own disc image of the **Xbox 360 disc release** of Prince of Persia: The Forgotten Sands (title ID
   5553083E). The app checks that the game's executable is exactly the version it was made from.
@@ -82,6 +83,10 @@ They are kept in `settings.toml` in the app's folder and apply at the next start
 ## Changelog
 
 The full history is in [CHANGELOG.md](CHANGELOG.md). Latest version:
+
+**1.1 (2026-11-26)** - fixes invisible walls and floors in later rooms, fixes the game running out of memory as you
+play on, shows a clear message instead of a black screen when a GPU or driver is not supported, and handles an
+interrupted disc unpack.
 
 **1.0 (2026-11-25)** - first Android release: native ARM64 / Vulkan port that runs from your own disc image, 60 fps
 on the AYN Odin 3 and the Samsung Galaxy S26, on-screen touch controls with a swipe camera (speed and invert

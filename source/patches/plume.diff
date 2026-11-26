@@ -3900,10 +3900,10 @@ index eeb193b..22cf05d 100644
 +    };
 +};
 diff --git a/plume_vulkan.cpp b/plume_vulkan.cpp
-index 9103ca8..52f7776 100644
+index 9103ca8..50974ce 100644
 --- a/plume_vulkan.cpp
 +++ b/plume_vulkan.cpp
-@@ -1,4575 +1,4815 @@
+@@ -1,4575 +1,4886 @@
 -//
 -// plume
 -//
@@ -8572,6 +8572,18 @@ index 9103ca8..52f7776 100644
 +        VK_KHR_PORTABILITY_SUBSET_EXTENSION_NAME,
 +    };
 +
++    // Forgotten Sands Step 38: device error text and fatal GPU error callback (see plume_vulkan.h).
++    static std::string g_lastDeviceError;
++    static void (*g_fatalErrorCallback)(const char *) = nullptr;
++    const std::string &GetLastDeviceError() { return g_lastDeviceError; }
++    void SetFatalErrorCallback(void (*callback)(const char *)) { g_fatalErrorCallback = callback; }
++    static void ReportFatal(const std::string &message) {
++        fprintf(stderr, "%s\n", message.c_str());
++        if (g_fatalErrorCallback != nullptr) {
++            g_fatalErrorCallback(message.c_str());
++        }
++    }
++
 +    // Common functions.
 +
 +    static uint32_t roundUp(uint32_t value, uint32_t powerOf2Alignment) {
@@ -9416,7 +9428,8 @@ index 9103ca8..52f7776 100644
 +        info.sType = VK_STRUCTURE_TYPE_BUFFER_DEVICE_ADDRESS_INFO;
 +        info.pNext = nullptr;
 +        info.buffer = vk;
-+        return vkGetBufferDeviceAddress(device->vk, &info);
++        // Step 38: a Vulkan 1.1 driver has only the KHR entry point
++        return vkGetBufferDeviceAddress != nullptr ? vkGetBufferDeviceAddress(device->vk, &info) : vkGetBufferDeviceAddressKHR(device->vk, &info);
 +    }
 +
 +    // VulkanBufferFormattedView
@@ -12259,6 +12272,10 @@ index 9103ca8..52f7776 100644
 +
 +        if (res != VK_SUCCESS) {
 +            fprintf(stderr, "vkQueueSubmit failed with error code 0x%X.\n", res);
++#       if defined(__ANDROID__)
++            // Step 38: the frame's fence would never signal and the next wait would hang forever (black screen)
++            ReportFatal("The GPU driver rejected the game's graphics work (vkQueueSubmit error " + std::to_string(int(res)) + ").");
++#       endif
 +            return;
 +        }
 +    }
@@ -12267,7 +12284,16 @@ index 9103ca8..52f7776 100644
 +        assert(fence != nullptr);
 +
 +        VulkanCommandFence *interfaceFence = static_cast<VulkanCommandFence *>(fence);
++#   if defined(__ANDROID__)
++        // Step 38: no endless wait. No frame takes the GPU 20 s; after that (or a lost device) the player is told.
++        VkResult res = vkWaitForFences(device->vk, 1, &interfaceFence->vk, VK_TRUE, 20000000000ull);
++        if (res == VK_TIMEOUT || res == VK_ERROR_DEVICE_LOST) {
++            ReportFatal(res == VK_TIMEOUT ? "The GPU did not finish a frame in 20 seconds (GPU hang)." : "The GPU driver reported a lost device (GPU crash).");
++            return;
++        }
++#   else
 +        VkResult res = vkWaitForFences(device->vk, 1, &interfaceFence->vk, VK_TRUE, UINT64_MAX);
++#   endif
 +        if (res != VK_SUCCESS) {
 +            fprintf(stderr, "vkWaitForFences failed with error code 0x%X.\n", res);
 +            return;
@@ -12452,8 +12478,10 @@ index 9103ca8..52f7776 100644
 +        if (!missingRequiredExtensions.empty()) {
 +            for (const std::string &extension : missingRequiredExtensions) {
 +                fprintf(stderr, "Missing required extension: %s.\n", extension.c_str());
++                g_lastDeviceError += " " + extension; // Step 38
 +            }
 +
++            g_lastDeviceError = "The GPU driver lacks Vulkan extensions the game needs:" + g_lastDeviceError;
 +            fprintf(stderr, "Unable to create device. Required extensions are missing.\n");
 +            return;
 +        }
@@ -12538,6 +12566,39 @@ index 9103ca8..52f7776 100644
 +        }
 +
 +        const bool descriptorIndexing = indexingFeatures.descriptorBindingPartiallyBound && indexingFeatures.descriptorBindingVariableDescriptorCount && indexingFeatures.runtimeDescriptorArray;
++
++        // Forgotten Sands Step 38 (GitHub: black screen on a Retroid Pocket 5, Adreno 650): the translated shaders
++        // read their constants through 64-bit buffer addresses (shaderInt64 + bufferDeviceAddress) and index one big
++        // texture array (descriptor indexing, update-after-bind). Without these the pipelines fail and nothing is
++        // drawn; that was silent. Now the values are written to the log (stderr goes there on Android) and a missing
++        // one stops here with a reason the game shows on screen.
++        {
++            const VkPhysicalDeviceLimits &lim = physicalDeviceProperties.limits;
++            fprintf(stderr, "[plume] %s: Vulkan %u.%u.%u, driver 0x%X; shaderInt64 %d, bufferDeviceAddress %d, scalarBlockLayout %d, nullDescriptor %d, "
++                "runtimeDescriptorArray %d, partiallyBound %d, variableDescriptorCount %d, sampledImageUpdateAfterBind %d, textureCompressionBC %d; "
++                "maxBoundDescriptorSets %u, maxPerStageDescriptorSampledImages %u, maxDescriptorSetSampledImages %u\n",
++                physicalDeviceProperties.deviceName, VK_VERSION_MAJOR(physicalDeviceProperties.apiVersion), VK_VERSION_MINOR(physicalDeviceProperties.apiVersion),
++                VK_VERSION_PATCH(physicalDeviceProperties.apiVersion), physicalDeviceProperties.driverVersion, int(deviceFeatures.features.shaderInt64),
++                int(bufferDeviceAddressFeatures.bufferDeviceAddress), int(layoutFeatures.scalarBlockLayout), int(robustnessFeatures.nullDescriptor),
++                int(indexingFeatures.runtimeDescriptorArray), int(indexingFeatures.descriptorBindingPartiallyBound), int(indexingFeatures.descriptorBindingVariableDescriptorCount),
++                int(indexingFeatures.descriptorBindingSampledImageUpdateAfterBind), int(deviceFeatures.features.textureCompressionBC),
++                lim.maxBoundDescriptorSets, lim.maxPerStageDescriptorSampledImages, lim.maxDescriptorSetSampledImages);
++#       if defined(__ANDROID__)
++            std::string missing;
++            if (!deviceFeatures.features.shaderInt64) missing += " shaderInt64";
++            if (!bufferDeviceAddressFeatures.bufferDeviceAddress) missing += " bufferDeviceAddress";
++            if (!layoutFeatures.scalarBlockLayout) missing += " scalarBlockLayout";
++            if (!indexingFeatures.runtimeDescriptorArray) missing += " runtimeDescriptorArray";
++            if (!indexingFeatures.descriptorBindingPartiallyBound) missing += " descriptorBindingPartiallyBound";
++            if (!indexingFeatures.descriptorBindingVariableDescriptorCount) missing += " descriptorBindingVariableDescriptorCount";
++            if (!indexingFeatures.descriptorBindingSampledImageUpdateAfterBind) missing += " descriptorBindingSampledImageUpdateAfterBind";
++            if (!missing.empty()) {
++                g_lastDeviceError = std::string("The GPU driver (") + physicalDeviceProperties.deviceName + ") lacks Vulkan features the game needs:" + missing;
++                fprintf(stderr, "%s\n", g_lastDeviceError.c_str());
++                return;
++            }
++#       endif
++        }
 +        if (descriptorIndexing) {
 +            indexingFeatures.pNext = createDeviceChain;
 +            createDeviceChain = &indexingFeatures;
@@ -12646,6 +12707,15 @@ index 9103ca8..52f7776 100644
 +            enabledExtensions.push_back(extension.c_str());
 +        }
 +
++        // Step 38: below Vulkan 1.2 descriptor indexing is an extension that must be enabled (core from 1.2).
++        static const std::string descriptorIndexingExt = VK_EXT_DESCRIPTOR_INDEXING_EXTENSION_NAME, maintenance3Ext = VK_KHR_MAINTENANCE_3_EXTENSION_NAME;
++        if (VK_VERSION_MAJOR(physicalDeviceProperties.apiVersion) == 1 && VK_VERSION_MINOR(physicalDeviceProperties.apiVersion) < 2) {
++            for (uint32_t i = 0; i < extensionCount; i++) {
++                if (descriptorIndexingExt == availableExtensions[i].extensionName) enabledExtensions.push_back(descriptorIndexingExt.c_str());
++                if (maintenance3Ext == availableExtensions[i].extensionName) enabledExtensions.push_back(maintenance3Ext.c_str());
++            }
++        }
++
 +        VkDeviceCreateInfo createInfo = {};
 +        createInfo.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
 +        createInfo.pNext = createDeviceChain;
@@ -12659,6 +12729,7 @@ index 9103ca8..52f7776 100644
 +        VkResult res = vkCreateDevice(physicalDevice, &createInfo, nullptr, &vk);
 +        if (res != VK_SUCCESS) {
 +            fprintf(stderr, "vkCreateDevice failed with error code 0x%X.\n", res);
++            g_lastDeviceError = "Vulkan device creation failed (error " + std::to_string(int(res)) + ").";
 +            return;
 +        }
 +
@@ -13295,10 +13366,22 @@ index 9103ca8..52f7776 100644
 +#endif
 +};
 diff --git a/plume_vulkan.h b/plume_vulkan.h
-index 73022bb..f46a548 100644
+index 73022bb..b7a5bd8 100644
 --- a/plume_vulkan.h
 +++ b/plume_vulkan.h
-@@ -269,6 +269,13 @@ namespace plume {
+@@ -42,6 +42,11 @@
+ #endif
+ 
+ namespace plume {
++    // Forgotten Sands Step 38 (Android 1.1): why createDevice() returned null (empty = no error), and a callback for
++    // GPU errors the game cannot go on from (a failed submit, a lost device, a frame the GPU never finished).
++    const std::string &GetLastDeviceError();
++    void SetFatalErrorCallback(void (*callback)(const char *message));
++
+     struct VulkanCommandQueue;
+     struct VulkanDevice;
+     struct VulkanInterface;
+@@ -269,6 +274,13 @@ namespace plume {
          VulkanDevice *device = nullptr;
          VkFramebuffer vk = VK_NULL_HANDLE;
          VkRenderPass renderPass = VK_NULL_HANDLE;
@@ -13312,7 +13395,7 @@ index 73022bb..f46a548 100644
          std::vector<const VulkanTexture *> colorAttachments;
          const VulkanTexture *depthAttachment = nullptr;
          std::unique_ptr<VulkanTextureView> depthAttachmentView = nullptr;
-@@ -288,7 +295,8 @@ namespace plume {
+@@ -288,7 +300,8 @@ namespace plume {
          std::vector<uint64_t> results;
          VkQueryPool vk = VK_NULL_HANDLE;
  
@@ -13322,7 +13405,7 @@ index 73022bb..f46a548 100644
          virtual ~VulkanQueryPool() override;
          virtual void queryResults() override;
          virtual const uint64_t *getResults() const override;
-@@ -332,6 +340,7 @@ namespace plume {
+@@ -332,6 +345,7 @@ namespace plume {
          void setFramebuffer(const RenderFramebuffer *framebuffer) override;
          void setDepthBias(float depthBias, float depthBiasClamp, float slopeScaledDepthBias) override;
          void clearColor(uint32_t attachmentIndex, RenderColor colorValue, const RenderRect *clearRects, uint32_t clearRectsCount) override;
@@ -13330,7 +13413,7 @@ index 73022bb..f46a548 100644
          void clearDepthStencil(bool clearDepth, bool clearStencil, float depthValue, uint32_t stencilValue, const RenderRect *clearRects, uint32_t clearRectsCount) override;
          void copyBufferRegion(RenderBufferReference dstBuffer, RenderBufferReference srcBuffer, uint64_t size) override;
          void copyTextureRegion(const RenderTextureCopyLocation &dstLocation, const RenderTextureCopyLocation &srcLocation, uint32_t dstX, uint32_t dstY, uint32_t dstZ, const RenderBox *srcBox) override;
-@@ -344,6 +353,8 @@ namespace plume {
+@@ -344,6 +358,8 @@ namespace plume {
          void discardTexture(const RenderTexture* texture) override;
          void resetQueryPool(const RenderQueryPool *queryPool, uint32_t queryFirstIndex, uint32_t queryCount) override;
          void writeTimestamp(const RenderQueryPool *queryPool, uint32_t queryIndex) override;
@@ -13339,7 +13422,7 @@ index 73022bb..f46a548 100644
          void checkActiveRenderPass();
          void endActiveRenderPass();
          void setDescriptorSet(VkPipelineBindPoint bindPoint, const VulkanPipelineLayout *pipelineLayout, const RenderDescriptorSet *descriptorSet, uint32_t setIndex);
-@@ -419,6 +430,7 @@ namespace plume {
+@@ -419,6 +435,7 @@ namespace plume {
          std::unique_ptr<RenderBuffer> nullBuffer;
          bool loadStoreOpNoneSupported = false;
          bool nullDescriptorSupported = false;
@@ -13347,7 +13430,7 @@ index 73022bb..f46a548 100644
  
          VulkanDevice(VulkanInterface *renderInterface, const std::string &preferredDeviceName);
          ~VulkanDevice() override;
-@@ -438,6 +450,8 @@ namespace plume {
+@@ -438,6 +455,8 @@ namespace plume {
          std::unique_ptr<RenderCommandSemaphore> createCommandSemaphore() override;
          std::unique_ptr<RenderFramebuffer> createFramebuffer(const RenderFramebufferDesc &desc) override;
          std::unique_ptr<RenderQueryPool> createQueryPool(uint32_t queryCount) override;
@@ -13356,7 +13439,7 @@ index 73022bb..f46a548 100644
          void setBottomLevelASBuildInfo(RenderBottomLevelASBuildInfo &buildInfo, const RenderBottomLevelASMesh *meshes, uint32_t meshCount, bool preferFastBuild, bool preferFastTrace) override;
          void setTopLevelASBuildInfo(RenderTopLevelASBuildInfo &buildInfo, const RenderTopLevelASInstance *instances, uint32_t instanceCount, bool preferFastBuild, bool preferFastTrace) override;
          void setShaderBindingTableInfo(RenderShaderBindingTableInfo &tableInfo, const RenderShaderBindingGroups &groups, const RenderPipeline *pipeline, RenderDescriptorSet **descriptorSets, uint32_t descriptorSetCount) override;
-@@ -468,4 +482,11 @@ namespace plume {
+@@ -468,4 +487,11 @@ namespace plume {
          const std::vector<std::string> &getDeviceNames() const override;
          bool isValid() const;
      };

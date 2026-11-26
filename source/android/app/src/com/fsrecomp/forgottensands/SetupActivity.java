@@ -20,6 +20,7 @@ import android.os.ParcelFileDescriptor;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
+import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
@@ -53,6 +54,13 @@ public class SetupActivity extends Activity {
         super.onCreate(savedInstanceState);
         files = getExternalFilesDir(null);
         gameDir = new File(files, "game");
+        // Step 38: an unpack that was cut off (app closed, phone asleep) leaves this marker: the half-made game folder
+        // is not used (it gave a black screen); the player is asked for the disc image again.
+        final File unpackMarker = new File(files, "unpack_incomplete");
+        if (unpackMarker.isFile()) {
+            deleteTree(gameDir);
+            unpackMarker.delete();
+        }
         final boolean haveGame = new File(gameDir, "default.xex").isFile();
         // the game already running (the player came back from the home screen): go straight back to it
         if (haveGame && (GameActivity.running || getIntent().getBooleanExtra("play", false))) {
@@ -396,9 +404,20 @@ public class SetupActivity extends Activity {
         unpack(data.getData(), data.getData().getLastPathSegment());
     }
 
+    private static void deleteTree(File f) {
+        File[] children = f.listFiles();
+        if (children != null)
+            for (File c : children)
+                deleteTree(c);
+        f.delete();
+    }
+
     private void unpack(Uri uri, String name) {
         text.setText("Unpacking " + name + " ...");
         bar.setVisibility(ProgressBar.VISIBLE);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); // Step 38: the screen stays on while unpacking
+        final File unpackMarker = new File(files, "unpack_incomplete");
+        try { unpackMarker.createNewFile(); } catch (Exception ignored) {}
         new Thread(() -> {
             String error = null;
             try (ParcelFileDescriptor pfd = getContentResolver().openFileDescriptor(uri, "r");
@@ -414,7 +433,10 @@ public class SetupActivity extends Activity {
                 error = e.getMessage();
             }
             final String err = error;
+            if (err == null)
+                unpackMarker.delete();
             runOnUiThread(() -> {
+                getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
                 if (err == null && new File(gameDir, "default.xex").isFile()) {
                     showStart();
                 } else {

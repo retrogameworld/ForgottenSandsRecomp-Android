@@ -200,6 +200,9 @@ int main(int argc, char* argv[])
         shots.emplace_back(uint32_t(atoi(e)), std::filesystem::path(strchr(e, ':') + 1));
     os::logger::g_verbose = Config::Verbose;
     os::logger::Init(*logFile);
+#ifdef __ANDROID__
+    os::logger::CaptureStderr();
+#endif
     InstallCrashHandler();
     Perf::Init(); // TL_PROFILE=<from>-<to> seconds: sampling profile of all threads (os/perf.cpp)
 
@@ -266,6 +269,9 @@ int main(int argc, char* argv[])
     if (!Video::CreateHostDevice())
     {
         LOGN_ERROR("Could not create the Vulkan device; the game cannot render.");
+        // Step 38: say why on screen (was: the window closed / stayed black with no word)
+        ShowMessage(true, "The game cannot start on this GPU.\n\n" + (Video::StartupError().empty() ? std::string("Vulkan device creation failed.") : Video::StartupError()) +
+            "\n\nPlease report it with the file ForgottenSandsRecomp.log (on Android: Android/data/com.fsrecomp.forgottensands/files).");
         return 1;
     }
 
