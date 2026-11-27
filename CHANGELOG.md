@@ -2,6 +2,15 @@
 
 All releases of Forgotten Sands Android Recomp. The newest version is at the top.
 
+## 1.2 (2026-11-27)
+
+- New, experimental: Settings > GPU driver. Devices whose own GPU driver lacks what the game needs (Adreno 6xx such as
+  the Retroid Pocket 5 or Poco F3: no 64-bit shader integers) can load a custom Vulkan driver package (.zip), for
+  example a Mesa Turnip build of the kind Android emulators use. The app does not include a driver. If the custom
+  driver cannot be used, the game says so and uses the device's own driver. If the game freezes or closes before it
+  has run for 2 minutes with the custom driver, the next start switches back to the device's own driver and says why.
+- The frame rate counter shows the custom driver's name while one is in use.
+
 ## 1.1 (2026-11-26)
 
 - Fixed: walls, floors and stairs of some rooms were invisible later in the game (you saw the desert backdrop

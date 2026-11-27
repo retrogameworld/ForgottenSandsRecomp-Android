@@ -41,6 +41,7 @@ import java.util.List;
  */
 public class SetupActivity extends Activity {
     private static final int PICK_ISO = 1;
+    private static final int PICK_GPU_DRIVER = 2; // Step 38d
     private static final int SAND = 0xFFD8B060, PANEL = 0xFF2A2622;
 
     private TextView text;
@@ -262,6 +263,11 @@ public class SetupActivity extends Activity {
     private GameSettings settings;
     private TextView settingsHelp;
 
+    private String customDriverName() {
+        GpuDriver.Info d = GpuDriver.installed(this);
+        return d == null ? "Custom (choose a .zip below first)" : "Custom (experimental): " + d.name;
+    }
+
     // The button that changes a setting (Android's BUTTON_A, the bottom face button), named as the chosen button
     // pictures name it: B on an Odin, A on an Xbox pad, Cross on a PlayStation pad.
     private String settingsHelpText() {
@@ -313,6 +319,10 @@ public class SetupActivity extends Activity {
             new Option("show_fps", "Show frame rate", false, "false",
                 "false", "Off",
                 "true", "On (top left corner)"),
+            // Step 38d: a custom Vulkan driver (Mesa Turnip) for Adreno 6xx devices, see GpuDriver
+            new Option("gpu_driver", "GPU driver", true, "system",
+                "system", "System (the device's own)",
+                "custom", customDriverName()),
         };
         LinearLayout layout = column();
         TextView head = label("Settings", 28, SAND);
@@ -325,6 +335,14 @@ public class SetupActivity extends Activity {
             o.button.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
             addButton(layout, o.button, 1100);
         }
+        Button pick = button(GpuDriver.installed(this) == null ? "Choose a custom GPU driver (.zip) ..." : "Replace the custom GPU driver (.zip) ...", v -> {
+            Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+            i.addCategory(Intent.CATEGORY_OPENABLE);
+            i.setType("*/*");
+            startActivityForResult(i, PICK_GPU_DRIVER);
+        });
+        pick.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
+        addButton(layout, pick, 1100);
         addButton(layout, button("Back", v -> showStart()), 1100);
         settingsHelp = label(settingsHelpText(), 14, 0xFF9A9288);
         settingsHelp.setPadding(0, 24, 0, 0);
@@ -395,6 +413,27 @@ public class SetupActivity extends Activity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == PICK_GPU_DRIVER) {
+            if (resultCode != RESULT_OK || data == null || data.getData() == null) { showSettings(); return; }
+            final Uri uri = data.getData();
+            new Thread(() -> {
+                String name = null, error = null;
+                try { name = GpuDriver.install(this, uri); } catch (Exception e) { error = e.getMessage(); }
+                final String n = name, err = error;
+                runOnUiThread(() -> {
+                    if (err == null) {
+                        new GameSettings(new File(files, "settings.toml")).set("gpu_driver", "\"custom\"");
+                        new AlertDialog.Builder(this).setTitle("Custom GPU driver installed")
+                            .setMessage(n + "\n\nThe game uses it from the next start (Settings > GPU driver > System switches back). If it does not work, the game says so and uses the device's own driver.")
+                            .setPositiveButton("OK", (d, w) -> showSettings()).show();
+                    } else {
+                        new AlertDialog.Builder(this).setTitle("This is not a GPU driver package")
+                            .setMessage(err).setPositiveButton("OK", (d, w) -> showSettings()).show();
+                    }
+                });
+            }).start();
+            return;
+        }
         if (requestCode != PICK_ISO)
             return;
         if (resultCode != RESULT_OK || data == null || data.getData() == null) {

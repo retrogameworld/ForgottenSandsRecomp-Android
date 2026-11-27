@@ -96,6 +96,11 @@ v1.8.2505.1 in `tools\dxc-src` and FFmpeg 8.1.3 in `tools\ffmpeg-src`.
    a signing key `android\fsrecomp.keystore` for you (keep it: updates must be signed with the same key).
    `DEBUGGABLE=1` makes a debuggable build for profiling.
 
+Custom GPU drivers (Settings > GPU driver) need libadrenotools: clone it with its submodule into
+`tools/libadrenotools` (`git clone --recursive https://github.com/bylaws/libadrenotools`); the Android CMake build
+picks it up and the APK script adds its hook libraries. Without it the app builds, and the setting reports that custom
+drivers are not supported.
+
 For development, `files/env.txt` in the app's folder can hold `KEY=VALUE` lines that the game reads as environment
 variables (the `FS_*` switches above).
 

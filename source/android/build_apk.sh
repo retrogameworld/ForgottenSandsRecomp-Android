@@ -29,6 +29,12 @@ echo "[apk] native libraries"
 "$STRIP" --strip-unneeded -o lib/arm64-v8a/libmain.so <project folder>/builds/android_runtime/libmain.so
 "$STRIP" --strip-unneeded -o lib/arm64-v8a/libdxcompiler.so <project folder>/builds/android_dxc/lib/libdxcompiler.so
 cp "$NDK/toolchains/llvm/prebuilt/windows-x86_64/sysroot/usr/lib/aarch64-linux-android/libc++_shared.so" lib/arm64-v8a/
+# Step 38d: libadrenotools' hook libraries (custom GPU drivers), when the runtime was built with it
+EXTRA_LIBS=""
+for h in $(find <project folder>/builds/android_runtime/adrenotools -name 'lib*hook*.so' 2>/dev/null); do
+  "$STRIP" --strip-unneeded -o "lib/arm64-v8a/$(basename "$h")" "$h"
+  EXTRA_LIBS="$EXTRA_LIBS lib/arm64-v8a/$(basename "$h")"
+done
 cp base.apk unsigned.apk
 (cd dex && "$JDK/jar.exe" uf ../unsigned.apk classes.dex)
 # APK_ASSETS: added with jar (aapt2 -A on Windows stored sub folders as "assets/licenses\x" - Step 37z)
@@ -37,7 +43,7 @@ if [ -n "${APK_ASSETS:-}" ]; then
   (cd assets_stage && "$JDK/jar.exe" uf ../unsigned.apk $(find assets -type f))
 fi
 # native libraries stored uncompressed (extractNativeLibs=false: loaded straight from the APK)
-"$JDK/jar.exe" uf0 unsigned.apk lib/arm64-v8a/libmain.so lib/arm64-v8a/libdxcompiler.so lib/arm64-v8a/libc++_shared.so
+"$JDK/jar.exe" uf0 unsigned.apk lib/arm64-v8a/libmain.so lib/arm64-v8a/libdxcompiler.so lib/arm64-v8a/libc++_shared.so $EXTRA_LIBS
 "$BT/zipalign.exe" -f -p 16384 unsigned.apk aligned.apk
 if [ ! -f "$A/fsrecomp.keystore" ]; then
   "$JDK/keytool.exe" -genkeypair -keystore "$A/fsrecomp.keystore" -storepass fsrecomp -keypass fsrecomp -alias fsrecomp \

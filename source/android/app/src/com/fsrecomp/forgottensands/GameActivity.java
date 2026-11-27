@@ -39,6 +39,32 @@ public class GameActivity extends SDLActivity {
             } catch (Exception ignored) {
             }
         }
+        // Step 38d: Settings > GPU driver = custom: the game loads the installed driver package (see GpuDriver and
+        // src/runtime/os/android_gpu_driver.cpp); without one it uses the system driver.
+        if (dir != null && "custom".equals(new GameSettings(new File(dir, "settings.toml")).get("gpu_driver", "system"))) {
+            GpuDriver.Info d = GpuDriver.installed(this);
+            // a "trial" marker stays until the game has run 2 minutes with the custom driver (native code removes it);
+            // still there = last time it froze or closed: back to the system driver, and the game says why
+            File trial = new File(getFilesDir(), "gpu_driver_trial");
+            try {
+                if (d != null && trial.isFile()) {
+                    new GameSettings(new File(dir, "settings.toml")).set("gpu_driver", "\"system\"");
+                    trial.delete();
+                    Os.setenv("FS_GPU_DRIVER_FAILED_LAST", d.name, true);
+                    d = null;
+                }
+                if (d != null) {
+                    trial.createNewFile();
+                    Os.setenv("FS_GPU_DRIVER_MARKER", trial.getAbsolutePath(), true);
+                    Os.setenv("FS_GPU_DRIVER_DIR", d.dir.getAbsolutePath() + "/", true);
+                    Os.setenv("FS_GPU_DRIVER_LIB", d.library, true);
+                    Os.setenv("FS_GPU_DRIVER_NAME", d.name, true);
+                    String hooks = GpuDriver.hookDir(this); // libadrenotools' hook libraries, copied out of the APK
+                    Os.setenv("FS_NATIVE_LIB_DIR", hooks != null ? hooks : getApplicationInfo().nativeLibraryDir + "/", true);
+                }
+            } catch (Exception ignored) {
+            }
+        }
         super.onCreate(savedInstanceState);
         running = true;
         addTouchPad(dir);
@@ -61,7 +87,9 @@ public class GameActivity extends SDLActivity {
                     if (!running) return;
                     float f = 0;
                     try { f = nativeShownFps(); } catch (Throwable ignored) { }
-                    fps.setText(String.format(java.util.Locale.US, "%.0f fps", f));
+                    String drv = "system";
+                    try { drv = nativeGpuDriver(); } catch (Throwable ignored) { }
+                    fps.setText(String.format(java.util.Locale.US, "%.0f fps", f) + ("system".equals(drv) ? "" : "  (" + drv + ")"));
                     h.postDelayed(this, 500);
                 }
             });
@@ -69,6 +97,7 @@ public class GameActivity extends SDLActivity {
     }
 
     private static native float nativeShownFps();
+    private static native String nativeGpuDriver(); // Step 38d: "system" or the custom driver's name
 
     // Step 37 (the tester: "add support for touch screen controls ... test this build on my galaxy s26"): the on-screen pad.
     // settings.toml touch_controls = "auto" (default: shown while no controller is used), "on" or "off".

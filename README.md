@@ -1,6 +1,6 @@
 # Forgotten Sands Android Recomp
 
-**Version 1.1** - see the [changelog](CHANGELOG.md).
+**Version 1.2** - see the [changelog](CHANGELOG.md).
 
 An unofficial native **Android** port of **Prince of Persia: The Forgotten Sands** (Xbox 360), made by static
 recompilation. The game's Xbox 360 program was translated into native ARM64 code, and the console's graphics, sound,
@@ -62,6 +62,19 @@ unpacked game.
 
 They are kept in `settings.toml` in the app's folder and apply at the next start.
 
+## Adreno 6xx devices (Retroid Pocket 5, Poco F3 and others): custom Turnip driver
+
+The Qualcomm drivers of Adreno 6xx GPUs lack 64-bit shader integers, which the game needs; the game then stops at start
+with a message saying so. Such devices can try a custom Vulkan driver instead: a Mesa "Turnip" driver package (a .zip
+with a `meta.json` and the driver library), the same kind Android emulators load. Get one you trust (for example the
+Turnip builds made for emulators), then in the app: Settings > "Choose a custom GPU driver (.zip)", and set "GPU driver"
+to Custom. The game uses it from the next start; if it cannot be loaded, the game tells you and uses the device's own
+driver. Settings > GPU driver > System switches back.
+
+This is experimental and not tested by us on Adreno 6xx hardware (we tested on the AYN Odin 3 and the Samsung Galaxy
+S26 only). A driver that does not suit your GPU can show a black picture or freeze the device (restart it); the game
+then goes back to the device's own driver by itself. Custom drivers only work on Adreno GPUs.
+
 ## AYN Odin 3
 
 - Uses its built-in controls. The default **Odin** button pictures match the Odin's buttons (A right, B bottom).
@@ -83,6 +96,9 @@ They are kept in `settings.toml` in the app's folder and apply at the next start
 ## Changelog
 
 The full history is in [CHANGELOG.md](CHANGELOG.md). Latest version:
+
+**1.2 (2026-11-27)** - experimental custom GPU driver support (Settings > GPU driver) for devices whose own driver
+lacks what the game needs, such as Adreno 6xx (Retroid Pocket 5, Poco F3): load a Mesa Turnip driver package (.zip).
 
 **1.1 (2026-11-26)** - fixes invisible walls and floors in later rooms, fixes the game running out of memory as you
 play on, shows a clear message instead of a black screen when a GPU or driver is not supported, and handles an
