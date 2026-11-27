@@ -2,6 +2,13 @@
 
 All releases of Forgotten Sands Android Recomp. The newest version is at the top.
 
+## 1.4.1 (2026-11-27)
+
+- Fixed: crackling sound on slower devices such as the Retroid Pocket 5 (reported on GitHub). The sound buffer was
+  sized for fast devices; when the sound keeps running short, it now grows by itself (up to about a tenth of a second,
+  still in sync), and on devices with much slower efficiency cores the sound no longer runs on those cores. Fast devices
+  like the AYN Odin 3 and the Galaxy S26 are unchanged.
+
 ## 1.4 (2026-11-27)
 
 - New: achievements. The game's 40 Xbox 360 achievements now unlock as you play. A notice with the achievement's icon,

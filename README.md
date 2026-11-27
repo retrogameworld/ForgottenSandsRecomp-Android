@@ -1,6 +1,6 @@
 # Forgotten Sands Android Recomp
 
-**Version 1.4** - see the [changelog](CHANGELOG.md).
+**Version 1.4.1** - see the [changelog](CHANGELOG.md).
 
 An unofficial native **Android** port of **Prince of Persia: The Forgotten Sands** (Xbox 360), made by static
 recompilation. The game's Xbox 360 program was translated into native ARM64 code, and the console's graphics, sound,
@@ -104,6 +104,9 @@ then goes back to the device's own driver by itself. Custom drivers only work on
 ## Changelog
 
 The full history is in [CHANGELOG.md](CHANGELOG.md). Latest version:
+
+**1.4.1 (2026-11-27)** - fixes crackling sound on slower devices such as the Retroid Pocket 5 (the sound buffer grows by
+itself when needed).
 
 **1.4 (2026-11-27)** - achievements: the game's 40 achievements unlock with an on-screen notice, an Achievements list
 on the start screen and Settings > Reset achievements; the Uplay "Action completed" popup is gone.

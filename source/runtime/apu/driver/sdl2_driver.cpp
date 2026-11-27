@@ -30,6 +30,58 @@ extern "C" int SDL_FS_QueueShortfalls;
 extern "C" Uint64 SDL_FS_QueueShortBytes;
 extern "C" int SDL_FS_AAudioRebuilds;
 extern "C" int SDL_FS_AAudioInfo(int* xruns, int* bufferFrames, int* burstFrames);
+extern "C" int SDL_FS_AAudioSetBufferBursts(int bursts);
+
+// Step 38g (GitHub #3, Retroid Pocket 5 / Snapdragon 865: crackling sound): slower devices did not keep up with the
+// small buffers that are right for the Odin / S26 (16 ms AAudio buffer + about 21 ms queued by us); every time the
+// device ran short a tiny gap was heard. The buffers now grow by themselves when gaps keep coming: level 0 = the old
+// sizes, up to level 3 = 32 bursts (about 64 ms) + 12 queued frames (64 ms). FS_AUDIO_LEVEL=<0-3> starts at that
+// level, FS_AUDIO_NO_ADAPT=1 keeps it fixed (tests).
+static const int AUDIO_LEVEL_BURSTS[] = { 8, 16, 24, 32 };
+static const size_t AUDIO_LEVEL_FRAMES[] = { 4, 6, 9, 12 };
+static int g_audioLevel = 0;
+static void SetAudioLevel(int level, const char* why)
+{
+    g_audioLevel = std::clamp(level, 0, 3);
+    const int frames = SDL_FS_AAudioSetBufferBursts(AUDIO_LEVEL_BURSTS[g_audioLevel]);
+    LOGFN("[audio] sound buffer level {} ({}): AAudio buffer {} frames ({:.1f} ms), {} frames queued ({:.1f} ms)", g_audioLevel, why,
+        frames, frames * 1000.0 / XAUDIO_SAMPLES_HZ, AUDIO_LEVEL_FRAMES[g_audioLevel], AUDIO_LEVEL_FRAMES[g_audioLevel] * 1000.0 * XAUDIO_NUM_SAMPLES / XAUDIO_SAMPLES_HZ);
+}
+
+// Step 38g: the sound thread stays off the slow (efficiency) cores when a device has much slower ones (Snapdragon 865:
+// 1.8 GHz A55s next to 2.4 / 2.8 GHz cores): the game's sound engine runs in this thread. Devices whose slowest cores
+// are at least 70 % of the fastest (Odin 3) are unchanged. FS_AUDIO_CORES=<mask> for tests.
+#include <sched.h>
+static void KeepAudioThreadOffSlowCores()
+{
+    cpu_set_t set;
+    CPU_ZERO(&set);
+    int count = 0;
+    if (const char* m = getenv("FS_AUDIO_CORES"))
+    {
+        const unsigned long mask = strtoul(m, nullptr, 0);
+        for (int c = 0; c < 32; c++) if (mask & (1ul << c)) { CPU_SET(c, &set); count++; }
+    }
+    else
+    {
+        long freq[32] = {}, best = 0, slowest = 0;
+        for (int c = 0; c < 32; c++)
+        {
+            if (FILE* f = fopen(fmt::format("/sys/devices/system/cpu/cpu{}/cpufreq/cpuinfo_max_freq", c).c_str(), "r"))
+            {
+                if (fscanf(f, "%ld", &freq[c]) != 1) freq[c] = 0;
+                fclose(f);
+            }
+            if (freq[c] > 0) { best = std::max(best, freq[c]); slowest = slowest ? std::min(slowest, freq[c]) : freq[c]; }
+        }
+        if (best == 0 || slowest * 10 >= best * 7)
+            return;
+        for (int c = 0; c < 32; c++) if (freq[c] > slowest) { CPU_SET(c, &set); count++; }
+    }
+    const int r = count > 0 ? sched_setaffinity(0, sizeof(set), &set) : -1;
+    std::string cores; for (int c = 0; c < 32; c++) if (CPU_ISSET(c, &set)) cores += fmt::format(" {}", c);
+    LOGFN("[audio] sound thread kept off the slow cores, on:{} ({})", cores, r == 0 ? "ok" : "failed");
+}
 #endif
 // Step 37: the audio thread's worst wake-up delay and the lowest queue it saw (both since the last [audio] line)
 static std::atomic<double> g_statMaxLateMs{0.0}, g_statMinQueuedMs{1e9};
@@ -115,6 +167,14 @@ static void AudioThread()
         const int r = setpriority(PRIO_PROCESS, gettid(), nice);
         LOGFN("[audio] sound thread priority nice {}: {}", nice, r == 0 ? "ok" : strerror(errno));
     }
+    KeepAudioThreadOffSlowCores();
+    static const bool s_noAdapt = getenv("FS_AUDIO_NO_ADAPT") != nullptr;
+    if (const char* l = getenv("FS_AUDIO_LEVEL"))
+        SetAudioLevel(atoi(l), "FS_AUDIO_LEVEL");
+    else if (g_audioLevel > 0)
+        SetAudioLevel(g_audioLevel, "kept");
+    auto adaptWindow = std::chrono::steady_clock::now();
+    int adaptShort = SDL_FS_QueueShortfalls, adaptXruns = -1;
 #endif
     // Step 35b (the tester: sounds drift out of sync - the first explosion fine, the second late): every time the device
     // ran dry it played silence and the whole sound timeline moved later, for good (the tester's log: 80 ms per 30 s).
@@ -166,7 +226,23 @@ static void AudioThread()
 #ifdef __ANDROID__
         // Step 37: AAudio (normal mode) takes the queue in larger bursts: keep about 64 ms queued (with 4 frames the
         // queue ran empty 13 times a second on the Odin)
-        constexpr size_t TARGET_FRAMES = 4; // (12 while SDL dropped what did not fit; with blocking writes 4 is enough)
+        // (12 while SDL dropped what did not fit; with blocking writes 4 is enough - on the Odin / S26)
+        const size_t TARGET_FRAMES = AUDIO_LEVEL_FRAMES[g_audioLevel]; // Step 38g: more on devices that run short
+        // Step 38g: every 2 s: 2 or more gaps (our queue short or AAudio underruns) while the game makes sound ->
+        // the next buffer level
+        if (!s_noAdapt && g_audioLevel < 3 && clockStart != std::chrono::steady_clock::time_point{} &&
+            std::chrono::steady_clock::now() - adaptWindow >= 2s)
+        {
+            int xr = 0, buf = 0, burst = 0;
+            const bool info = SDL_FS_AAudioInfo(&xr, &buf, &burst) != 0;
+            const int shortNow = SDL_FS_QueueShortfalls;
+            const int gaps = (shortNow - adaptShort) + ((info && adaptXruns >= 0) ? xr - adaptXruns : 0);
+            if (gaps >= 2)
+                SetAudioLevel(g_audioLevel + 1, fmt::format("{} gaps in 2 s", gaps).c_str());
+            adaptShort = shortNow;
+            adaptXruns = info ? xr : -1;
+            adaptWindow = std::chrono::steady_clock::now();
+        }
 #else
         constexpr size_t TARGET_FRAMES = 4;
 #endif
