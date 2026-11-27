@@ -1,6 +1,9 @@
 package com.fsrecomp.forgottensands;
 
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -9,6 +12,9 @@ import android.view.Gravity;
 import android.view.InputDevice;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
+import android.view.View;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
 import android.widget.RelativeLayout;
 import android.widget.TextView;
 import org.libsdl.app.SDLActivity;
@@ -94,7 +100,72 @@ public class GameActivity extends SDLActivity {
                 }
             });
         }
+        startAchievementToasts();
     }
+
+    // Step 38f (the tester: achievements): a new unlock (from the game's XUserWriteAchievements, kernel/achievements.cpp) is
+    // shown for a few seconds at the top of the screen: icon, "Achievement unlocked", gamerscore and name. It takes no
+    // input and covers nothing in the middle of the screen.
+    private void startAchievementToasts() {
+        if (mLayout == null) return;
+        final float dp = getResources().getDisplayMetrics().density;
+        final LinearLayout toast = new LinearLayout(this);
+        toast.setOrientation(LinearLayout.HORIZONTAL);
+        toast.setGravity(Gravity.CENTER_VERTICAL);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(0xE0181512);
+        bg.setCornerRadius(14 * dp);
+        bg.setStroke(Math.round(2 * dp), 0xFFD8B060);
+        toast.setBackground(bg);
+        toast.setPadding(Math.round(10 * dp), Math.round(8 * dp), Math.round(18 * dp), Math.round(8 * dp));
+        final ImageView icon = new ImageView(this);
+        toast.addView(icon, new LinearLayout.LayoutParams(Math.round(44 * dp), Math.round(44 * dp)));
+        LinearLayout texts = new LinearLayout(this);
+        texts.setOrientation(LinearLayout.VERTICAL);
+        texts.setPadding(Math.round(12 * dp), 0, 0, 0);
+        TextView title = new TextView(this);
+        title.setText("Achievement unlocked");
+        title.setTextColor(0xFFD8B060);
+        title.setTextSize(12);
+        final TextView name = new TextView(this);
+        name.setTextColor(Color.WHITE);
+        name.setTextSize(16);
+        texts.addView(title);
+        texts.addView(name);
+        toast.addView(texts);
+        toast.setVisibility(View.GONE);
+        RelativeLayout.LayoutParams lp = new RelativeLayout.LayoutParams(RelativeLayout.LayoutParams.WRAP_CONTENT, RelativeLayout.LayoutParams.WRAP_CONTENT);
+        lp.addRule(RelativeLayout.ALIGN_PARENT_TOP);
+        lp.addRule(RelativeLayout.CENTER_HORIZONTAL);
+        lp.topMargin = Math.round(16 * dp);
+        mLayout.addView(toast, lp);
+        final Handler h = new Handler(Looper.getMainLooper());
+        h.post(new Runnable() {
+            @Override public void run() {
+                if (!running) return;
+                String n = null;
+                try { n = nativePollAchievement(); } catch (Throwable t) { android.util.Log.w("FSRecomp", "achievement poll failed", t); h.postDelayed(this, 10000); return; }
+                if (n == null) { h.postDelayed(this, 1000); return; }
+                // "id \t name \t gamerscore \t icon path"
+                String[] p = n.split("\t", -1);
+                name.setText((p.length > 2 ? p[2] + " G  -  " : "") + (p.length > 1 ? p[1] : n));
+                Bitmap b = p.length > 3 && !p[3].isEmpty() ? BitmapFactory.decodeFile(p[3]) : null;
+                icon.setImageBitmap(b);
+                icon.setVisibility(b != null ? View.VISIBLE : View.GONE);
+                android.util.Log.i("FSRecomp", "achievement notice: " + n);
+                toast.bringToFront();
+                toast.setAlpha(0f);
+                toast.setVisibility(View.VISIBLE);
+                toast.animate().alpha(1f).setDuration(300);
+                // the 5 s on screen are timed with the handler, not an animation delay: with Android's animations off
+                // (developer options, power saving - the tester's S26) animation delays are 0 and the notice vanished at once
+                h.postDelayed(() -> toast.animate().alpha(0f).setDuration(500).withEndAction(() -> toast.setVisibility(View.GONE)), 5300);
+                h.postDelayed(this, 6300); // the next one (if any) after this one is gone
+            }
+        });
+    }
+
+    private static native String nativePollAchievement(); // Step 38f: next new unlock or null
 
     private static native float nativeShownFps();
     private static native String nativeGpuDriver(); // Step 38d: "system" or the custom driver's name

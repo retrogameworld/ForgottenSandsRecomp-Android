@@ -1,6 +1,6 @@
 # Forgotten Sands Android Recomp
 
-**Version 1.3** - see the [changelog](CHANGELOG.md).
+**Version 1.4** - see the [changelog](CHANGELOG.md).
 
 An unofficial native **Android** port of **Prince of Persia: The Forgotten Sands** (Xbox 360), made by static
 recompilation. The game's Xbox 360 program was translated into native ARM64 code, and the console's graphics, sound,
@@ -40,7 +40,7 @@ Entertainment.
    (`Android/data/com.fsrecomp.forgottensands/files/game`, about 5 GB, a minute or two). After that the `.iso` is no
    longer needed and can be deleted. (You can also copy the `.iso`, or an already unpacked `game` folder, into
    `Android/data/com.fsrecomp.forgottensands/files` from a PC instead of using the file picker.)
-4. The start screen has **Play**, **Settings** and **Quit**.
+4. The start screen has **Play**, **Achievements**, **Settings** and **Quit**.
 
 The first minutes of every new area stutter a little while its shaders are built; they are kept in a cache, so this
 only happens once. Saves are kept in the app's `user` folder; uninstalling the app removes them together with the
@@ -60,7 +60,15 @@ unpacked game.
 | Vibration | On / Off |
 | Show frame rate | Off / On (top left corner) |
 
-They are kept in `settings.toml` in the app's folder and apply at the next start.
+They are kept in `settings.toml` in the app's folder and apply at the next start. Settings also has **Reset
+achievements**, which clears all achievements after a confirmation; your game saves are not touched.
+
+## Achievements
+
+The game's own 40 Xbox 360 achievements unlock as you play, with a short notice at the top of the screen.
+**Achievements** on the start screen lists them all with icons, gamerscore and unlock dates (the list appears after the
+game has been started once). They are kept in the app's `user/achievements` folder, separate from the saves.
+Achievements unlocked on a console or before version 1.4 are not carried over.
 
 ## Adreno 6xx devices (Retroid Pocket 5, Poco F3 and others): custom Turnip driver
 
@@ -96,6 +104,9 @@ then goes back to the device's own driver by itself. Custom drivers only work on
 ## Changelog
 
 The full history is in [CHANGELOG.md](CHANGELOG.md). Latest version:
+
+**1.4 (2026-11-27)** - achievements: the game's 40 achievements unlock with an on-screen notice, an Achievements list
+on the start screen and Settings > Reset achievements; the Uplay "Action completed" popup is gone.
 
 **1.3 (2026-11-27)** - fixes enemies not attacking and jars not breaking (a side effect of the 1.1 memory change).
 

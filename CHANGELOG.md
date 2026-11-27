@@ -2,6 +2,18 @@
 
 All releases of Forgotten Sands Android Recomp. The newest version is at the top.
 
+## 1.4 (2026-11-27)
+
+- New: achievements. The game's 40 Xbox 360 achievements now unlock as you play. A notice with the achievement's icon,
+  name and gamerscore appears at the top of the screen for a few seconds. Story achievements you passed before this
+  version can unlock soon after you continue your save.
+- New: **Achievements** on the start screen lists all of them: unlocked ones first with their date, the others with
+  their description (story ones stay hidden until unlocked), and the totals.
+- New: Settings > **Reset achievements** clears all achievements (after a confirmation). Your game saves are not
+  touched.
+- Removed: the "Uplay - Action completed" popup at the top right of the screen (left over from the game's Uplay
+  rewards, which no longer exist).
+
 ## 1.3 (2026-11-27)
 
 - Fixed: since 1.1 enemies did not attack and jars could not be broken (reported on GitHub). The memory change of 1.1

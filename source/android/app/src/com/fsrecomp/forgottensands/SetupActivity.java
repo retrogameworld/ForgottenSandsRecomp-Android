@@ -167,6 +167,7 @@ public class SetupActivity extends Activity {
 
     private void showStart() {
         inSettings = false;
+        achScroll = null;
         newScreen();
         LinearLayout layout = column();
         // The game's own title image, read from the player's disc by the game at its first start (title_icon.png,
@@ -185,6 +186,7 @@ public class SetupActivity extends Activity {
         layout.addView(sub);
         Button play = button("Play", v -> startGame());
         addButton(layout, play, 560);
+        addButton(layout, button("Achievements", v -> showAchievements()), 560);
         addButton(layout, button("Settings", v -> showSettings()), 560);
         addButton(layout, button("Quit", v -> finish()), 560);
         setContentView(layout);
@@ -278,6 +280,7 @@ public class SetupActivity extends Activity {
 
     private void showSettings() {
         inSettings = true;
+        achScroll = null;
         newScreen();
         settings = new GameSettings(new File(files, "settings.toml"));
         Rect screen = getWindowManager().getCurrentWindowMetrics().getBounds();
@@ -343,6 +346,20 @@ public class SetupActivity extends Activity {
         });
         pick.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
         addButton(layout, pick, 1100);
+        // Step 38f (the tester): clears only the achievements' unlock file (user/achievements/unlocked.txt), never a save
+        Button reset = button("Reset achievements ...", v -> new AlertDialog.Builder(this)
+            .setTitle("Reset achievements?")
+            .setMessage("This clears all achievements. Your game saves are not touched.")
+            .setPositiveButton("Reset", (d, w) -> {
+                File dir = achievementsDir();
+                new File(dir, "unlocked.txt").delete();
+                new File(dir, "unlocked.txt.new").delete();
+                android.widget.Toast.makeText(this, "Achievements cleared", android.widget.Toast.LENGTH_SHORT).show();
+            })
+            .setNegativeButton("Cancel", null)
+            .show());
+        reset.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
+        addButton(layout, reset, 1100);
         addButton(layout, button("Back", v -> showStart()), 1100);
         settingsHelp = label(settingsHelpText(), 14, 0xFF9A9288);
         settingsHelp.setPadding(0, 24, 0, 0);
@@ -357,11 +374,141 @@ public class SetupActivity extends Activity {
         select(0);
     }
 
+    // ---------------------------------------------------------------- Step 38f: achievements
+
+    private ScrollView achScroll; // the achievements list while it is shown (D-pad / stick up-down scrolls it)
+
+    /** user/achievements: list.json + icons/ (written by the game at every start from the player's own default.xex)
+     *  and unlocked.txt ("id TAB unix time" lines, written by the game when one is unlocked). */
+    private File achievementsDir() {
+        return new File(new File(files, "user"), "achievements");
+    }
+
+    private void showAchievements() {
+        inSettings = true; // B / back returns to the start screen
+        newScreen();
+        File dir = achievementsDir();
+        java.util.Map<Integer, Long> unlocked = new java.util.HashMap<>();
+        try (java.io.BufferedReader r = new java.io.BufferedReader(new java.io.FileReader(new File(dir, "unlocked.txt")))) {
+            String line;
+            while ((line = r.readLine()) != null) {
+                String[] p = line.trim().split("\\s+");
+                if (p.length >= 2) unlocked.put(Integer.parseInt(p[0]), Long.parseLong(p[1]));
+            }
+        } catch (Exception ignored) {
+        }
+        org.json.JSONArray list = null;
+        try (FileInputStream in = new FileInputStream(new File(dir, "list.json"))) {
+            byte[] data = new byte[(int) new File(dir, "list.json").length()];
+            int n = 0;
+            while (n < data.length) { int r = in.read(data, n, data.length - n); if (r < 0) break; n += r; }
+            list = new org.json.JSONArray(new String(data, 0, n, java.nio.charset.StandardCharsets.UTF_8));
+        } catch (Exception ignored) {
+        }
+
+        LinearLayout layout = column();
+        layout.setGravity(Gravity.CENTER_HORIZONTAL);
+        TextView head = label("Achievements", 28, SAND);
+        layout.addView(head);
+        Button back = button("Back", v -> showStart());
+        if (list == null || list.length() == 0) {
+            TextView t = label("The list appears after the game has been started once.", 17, Color.WHITE);
+            t.setPadding(0, 40, 0, 40);
+            layout.addView(t);
+            addButton(layout, back, 560);
+            setContentView(layout);
+            select(0);
+            return;
+        }
+        int total = 0, got = 0, gs = 0, gsGot = 0;
+        LinearLayout rows = new LinearLayout(this);
+        rows.setOrientation(LinearLayout.VERTICAL);
+        java.text.DateFormat date = java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM);
+        for (int pass = 0; pass < 2; pass++) // unlocked ones first, then the rest, each in the game's order
+            for (int i = 0; i < list.length(); i++) {
+                org.json.JSONObject a = list.optJSONObject(i);
+                if (a == null) continue;
+                int id = a.optInt("id");
+                Long when = unlocked.get(id);
+                if ((pass == 0) != (when != null)) continue;
+                int g = a.optInt("gamerscore");
+                total++; gs += g;
+                if (when != null) { got++; gsGot += g; }
+                rows.addView(achievementRow(dir, a, when, g, date));
+            }
+        TextView sum = label(got + " of " + total + " unlocked   ·   " + gsGot + " of " + gs + " G", 16, 0xFFB8B0A4);
+        sum.setPadding(0, 6, 0, 14);
+        layout.addView(sum);
+        addButton(layout, back, 560);
+        Rect screen = getWindowManager().getCurrentWindowMetrics().getBounds();
+        int width = Math.min(1200, Math.max(screen.width(), screen.height()) - 2 * 96);
+        LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(width, LinearLayout.LayoutParams.WRAP_CONTENT);
+        rlp.topMargin = 14;
+        layout.addView(rows, rlp);
+        achScroll = new ScrollView(this);
+        achScroll.setFillViewport(true);
+        achScroll.setBackgroundColor(Color.BLACK);
+        achScroll.addView(layout, new ScrollView.LayoutParams(ScrollView.LayoutParams.MATCH_PARENT, ScrollView.LayoutParams.WRAP_CONTENT));
+        setContentView(achScroll);
+        menu.get(0).setSelected(true);
+    }
+
+    private View achievementRow(File dir, org.json.JSONObject a, Long when, int g, java.text.DateFormat date) {
+        boolean open = when != null;
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setBackground(box(open ? 0xFF33291C : 0xFF1A1816, open ? 0xFF8A6A30 : 0));
+        row.setPadding(16, 12, 24, 12);
+        ImageView iv = new ImageView(this);
+        String icon = a.optString("icon", "");
+        Bitmap b = icon.isEmpty() || "null".equals(icon) ? null : BitmapFactory.decodeFile(new File(dir, icon).getAbsolutePath());
+        if (b != null) iv.setImageBitmap(b);
+        if (!open) {
+            android.graphics.ColorMatrix m = new android.graphics.ColorMatrix();
+            m.setSaturation(0);
+            iv.setColorFilter(new android.graphics.ColorMatrixColorFilter(m));
+            iv.setImageAlpha(110);
+        }
+        row.addView(iv, new LinearLayout.LayoutParams(96, 96));
+        LinearLayout texts = new LinearLayout(this);
+        texts.setOrientation(LinearLayout.VERTICAL);
+        texts.setPadding(24, 0, 16, 0);
+        boolean secret = a.optBoolean("secret") && !open;
+        TextView name = new TextView(this);
+        name.setText(secret ? "Secret achievement" : a.optString("name"));
+        name.setTextColor(open ? SAND : 0xFFE0DAD0);
+        name.setTextSize(17);
+        TextView desc = new TextView(this);
+        String d = secret ? "Keep playing to find out." : a.optString("description");
+        if (open) d += "\nUnlocked " + date.format(new java.util.Date(when * 1000));
+        desc.setText(d);
+        desc.setTextColor(open ? 0xFFD8D0C4 : 0xFF8A847C);
+        desc.setTextSize(14);
+        texts.addView(name);
+        texts.addView(desc);
+        row.addView(texts, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+        TextView gt = new TextView(this);
+        gt.setText(g + " G");
+        gt.setTextColor(open ? SAND : 0xFF8A847C);
+        gt.setTextSize(17);
+        row.addView(gt);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.setMargins(0, 6, 0, 6);
+        row.setLayoutParams(lp);
+        return row;
+    }
+
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
         View f = menu.isEmpty() ? null : menu.get(sel);
         int k = e.getKeyCode();
         boolean down = e.getAction() == KeyEvent.ACTION_DOWN;
+        // the achievements list: up / down scrolls it (A = Back, B = back)
+        if (achScroll != null && (k == KeyEvent.KEYCODE_DPAD_UP || k == KeyEvent.KEYCODE_DPAD_DOWN)) {
+            if (down) achScroll.smoothScrollBy(0, k == KeyEvent.KEYCODE_DPAD_DOWN ? 260 : -260);
+            return true;
+        }
         if (k == KeyEvent.KEYCODE_BUTTON_A) {
             if (down && e.getRepeatCount() == 0 && f != null) f.performClick();
             return true;
