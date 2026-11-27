@@ -2,6 +2,12 @@
 
 All releases of Forgotten Sands Android Recomp. The newest version is at the top.
 
+## 1.3 (2026-11-27)
+
+- Fixed: since 1.1 enemies did not attack and jars could not be broken (reported on GitHub). The memory change of 1.1
+  placed the game's memory blocks directly one after another, which the game does not expect; there is a little room
+  between them again. The memory fix of 1.1 (no more running out of memory) stays.
+
 ## 1.2 (2026-11-27)
 
 - New, experimental: Settings > GPU driver. Devices whose own GPU driver lacks what the game needs (Adreno 6xx such as
