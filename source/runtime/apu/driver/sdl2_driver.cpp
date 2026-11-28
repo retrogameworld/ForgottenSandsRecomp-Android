@@ -52,7 +52,7 @@ static void SetAudioLevel(int level, const char* why)
 // 1.8 GHz A55s next to 2.4 / 2.8 GHz cores): the game's sound engine runs in this thread. Devices whose slowest cores
 // are at least 70 % of the fastest (Odin 3) are unchanged. FS_AUDIO_CORES=<mask> for tests.
 #include <sched.h>
-static void KeepAudioThreadOffSlowCores()
+void KeepAudioThreadOffSlowCores() // (also used for the game's XAudio2 thread, xaudio_hooks.cpp)
 {
     cpu_set_t set;
     CPU_ZERO(&set);
@@ -80,7 +80,7 @@ static void KeepAudioThreadOffSlowCores()
     }
     const int r = count > 0 ? sched_setaffinity(0, sizeof(set), &set) : -1;
     std::string cores; for (int c = 0; c < 32; c++) if (CPU_ISSET(c, &set)) cores += fmt::format(" {}", c);
-    LOGFN("[audio] sound thread kept off the slow cores, on:{} ({})", cores, r == 0 ? "ok" : "failed");
+    LOGFN("[audio] thread {} kept off the slow cores, on:{} ({})", gettid(), cores, r == 0 ? "ok" : "failed");
 }
 #endif
 // Step 37: the audio thread's worst wake-up delay and the lowest queue it saw (both since the last [audio] line)

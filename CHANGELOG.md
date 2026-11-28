@@ -2,6 +2,13 @@
 
 All releases of Forgotten Sands Android Recomp. The newest version is at the top.
 
+## 1.4.2 (2026-11-28)
+
+- Fixed: stuttering sound on phones where the game runs below 60 fps (reported on GitHub). When the phone was busy,
+  the game's own sound-mixing thread got no more time than any other part of the game and fell behind, and pieces of
+  the sound were skipped to stay in sync. It now gets audio priority and stays off the phone's slow cores. In a test
+  under heavy load, eight times less sound was skipped. Devices that already ran fine are unchanged.
+
 ## 1.4.1 (2026-11-27)
 
 - Fixed: crackling sound on slower devices such as the Retroid Pocket 5 (reported on GitHub). The sound buffer was
