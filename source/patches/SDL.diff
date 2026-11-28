@@ -1,8 +1,8 @@
 diff --git a/src/audio/SDL_audio.c b/src/audio/SDL_audio.c
-index 96586fe77..8e93aec54 100644
+index 96586fe77..bd631d869 100644
 --- a/src/audio/SDL_audio.c
 +++ b/src/audio/SDL_audio.c
-@@ -1,1797 +1,1808 @@
+@@ -1,1797 +1,1811 @@
 -/*
 -  Simple DirectMedia Layer
 -  Copyright (C) 1997-2024 Sam Lantinga <slouken@libsdl.org>
@@ -2357,6 +2357,7 @@ index 96586fe77..8e93aec54 100644
 +/* FSRecomp Step 37: how often the device asked for sound while the queue had less than it needed (an audible gap:
 +   the rest is silence), counted once the game has queued its first sound */
 +int SDL_FS_QueueShortfalls = 0;
++int SDL_FS_PullBytesMax = 0, SDL_FS_Pulls = 0;
 +Uint64 SDL_FS_QueueShortBytes = 0;
 +static int SDL_FS_QueueStarted = 0;
 +
@@ -2370,6 +2371,8 @@ index 96586fe77..8e93aec54 100644
 +    SDL_assert(!device->iscapture); /* this shouldn't ever happen, right?! */
 +    SDL_assert(len >= 0);           /* this shouldn't ever happen, right?! */
 +
++    SDL_FS_PullBytesMax = SDL_max(SDL_FS_PullBytesMax, len); /* FSRecomp Step 38i diag */
++    SDL_FS_Pulls++;
 +    dequeued = SDL_ReadFromDataQueue(device->buffer_queue, stream, len);
 +    stream += dequeued;
 +    len -= (int)dequeued;

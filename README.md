@@ -1,6 +1,6 @@
 # Forgotten Sands Android Recomp
 
-**Version 1.4.2** - see the [changelog](CHANGELOG.md).
+**Version 1.4.3** - see the [changelog](CHANGELOG.md).
 
 An unofficial native **Android** port of **Prince of Persia: The Forgotten Sands** (Xbox 360), made by static
 recompilation. The game's Xbox 360 program was translated into native ARM64 code, and the console's graphics, sound,
@@ -104,6 +104,9 @@ then goes back to the device's own driver by itself. Custom drivers only work on
 ## Changelog
 
 The full history is in [CHANGELOG.md](CHANGELOG.md). Latest version:
+
+**1.4.3 (2026-11-28)** - fixes stuttering sound on phones that use their normal (not low-latency) sound output, such as
+the iQOO Neo 10R.
 
 **1.4.2 (2026-11-28)** - fixes stuttering sound on phones where the game runs below 60 fps (the game's sound mixing
 now gets audio priority).
