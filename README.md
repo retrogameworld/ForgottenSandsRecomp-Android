@@ -1,6 +1,6 @@
 # Forgotten Sands Android Recomp
 
-**Version 1.4.3** - see the [changelog](CHANGELOG.md).
+**Version 1.4.4** - see the [changelog](CHANGELOG.md).
 
 An unofficial native **Android** port of **Prince of Persia: The Forgotten Sands** (Xbox 360), made by static
 recompilation. The game's Xbox 360 program was translated into native ARM64 code, and the console's graphics, sound,
@@ -25,7 +25,7 @@ Entertainment.
 ## Requirements
 
 - Android 11 or newer, 64-bit ARM, a Vulkan GPU with 64-bit shader integers and buffer device address (the Adreno
-  7xx / 8xx and Samsung Xclipse GPUs have them; if yours does not, the game says so at start)
+  740 and newer, Adreno 8xx and Samsung Xclipse GPUs have them; if yours does not, the game says so at start)
 - About 6 GB of free space (about 13 GB during the first setup while the `.iso` is also on the device)
 - Your own disc image of the **Xbox 360 disc release** of Prince of Persia: The Forgotten Sands (title ID
   5553083E). The app checks that the game's executable is exactly the version it was made from.
@@ -70,16 +70,16 @@ The game's own 40 Xbox 360 achievements unlock as you play, with a short notice 
 game has been started once). They are kept in the app's `user/achievements` folder, separate from the saves.
 Achievements unlocked on a console or before version 1.4 are not carried over.
 
-## Adreno 6xx devices (Retroid Pocket 5, Poco F3 and others): custom Turnip driver
+## Adreno 6xx and 730 devices (Retroid Pocket 5, Poco F3, OnePlus 11R and others): custom Turnip driver
 
-The Qualcomm drivers of Adreno 6xx GPUs lack 64-bit shader integers, which the game needs; the game then stops at start
+The Qualcomm drivers of Adreno 6xx GPUs and the Adreno 730 (Snapdragon 8 Gen 1 / 8+ Gen 1) lack 64-bit shader integers, which the game needs; the game then stops at start
 with a message saying so. Such devices can try a custom Vulkan driver instead: a Mesa "Turnip" driver package (a .zip
 with a `meta.json` and the driver library), the same kind Android emulators load. Get one you trust (for example the
 Turnip builds made for emulators), then in the app: Settings > "Choose a custom GPU driver (.zip)", and set "GPU driver"
 to Custom. The game uses it from the next start; if it cannot be loaded, the game tells you and uses the device's own
 driver. Settings > GPU driver > System switches back.
 
-This is experimental and not tested by us on Adreno 6xx hardware (we tested on the AYN Odin 3 and the Samsung Galaxy
+This is experimental and not tested by us on Adreno 6xx / 730 hardware (we tested on the AYN Odin 3 and the Samsung Galaxy
 S26 only). A driver that does not suit your GPU can show a black picture or freeze the device (restart it); the game
 then goes back to the device's own driver by itself. Custom drivers only work on Adreno GPUs.
 
@@ -104,6 +104,9 @@ then goes back to the device's own driver by itself. Custom drivers only work on
 ## Changelog
 
 The full history is in [CHANGELOG.md](CHANGELOG.md). Latest version:
+
+**1.4.4 (2026-11-30)** - the Adreno 730 (Snapdragon 8 Gen 1 / 8+ Gen 1, e.g. OnePlus 11R) is now listed with the
+devices that need a custom Turnip driver, in the README and in the message the game shows at start.
 
 **1.4.3 (2026-11-28)** - fixes stuttering sound on phones that use their normal (not low-latency) sound output, such as
 the iQOO Neo 10R.

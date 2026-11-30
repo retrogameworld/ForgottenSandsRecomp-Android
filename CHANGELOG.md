@@ -2,6 +2,13 @@
 
 All releases of Forgotten Sands Android Recomp. The newest version is at the top.
 
+## 1.4.4 (2026-11-30)
+
+- Changed: the Adreno 730 GPU (Snapdragon 8 Gen 1 / 8+ Gen 1, for example the OnePlus 11R; reported on GitHub) lacks
+  the same Vulkan feature as the Adreno 6xx GPUs (64-bit shader integers). The README said all Adreno 7xx GPUs have it;
+  it now lists the Adreno 730 with the devices that can try a custom Turnip driver (Settings > GPU driver), and the
+  message the game shows at start says so too. No other changes.
+
 ## 1.4.3 (2026-11-28)
 
 - Fixed: stuttering sound (about a quarter of the sound missing, the same at 30 and 60 fps) on phones that give the

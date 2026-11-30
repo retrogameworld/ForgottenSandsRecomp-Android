@@ -15,7 +15,7 @@ import java.util.zip.ZipInputStream;
 
 /**
  * Step 38d (GitHub #1, Retroid Pocket 5 / Adreno 650): a custom Vulkan driver for GPUs whose own driver lacks what the
- * game needs (Adreno 6xx: no 64-bit shader integers). The player picks a driver package (.zip, the format Android
+ * game needs (Adreno 6xx and 730: no 64-bit shader integers). The player picks a driver package (.zip, the format Android
  * emulators use: a meta.json with "name", "driverVersion", "libraryName" and the driver library, e.g. Mesa Turnip) in
  * Settings; it is unpacked into the app's private folder (libraries cannot be loaded from shared storage) and the
  * game loads it through libadrenotools (src/runtime/os/android_gpu_driver.cpp). Nothing is bundled with the app.
