@@ -1,6 +1,6 @@
 # Forgotten Sands Android Recomp
 
-**Version 1.4.4** - see the [changelog](CHANGELOG.md).
+**Version 1.4.5** - see the [changelog](CHANGELOG.md).
 
 An unofficial native **Android** port of **Prince of Persia: The Forgotten Sands** (Xbox 360), made by static
 recompilation. The game's Xbox 360 program was translated into native ARM64 code, and the console's graphics, sound,
@@ -104,6 +104,9 @@ then goes back to the device's own driver by itself. Custom drivers only work on
 ## Changelog
 
 The full history is in [CHANGELOG.md](CHANGELOG.md). Latest version:
+
+**1.4.5 (2026-12-03)** - fixes Upgrade Points staying at 0 in the Upgrade Menu after levelling up. Points earned
+before the update show up after updating.
 
 **1.4.4 (2026-11-30)** - the Adreno 730 (Snapdragon 8 Gen 1 / 8+ Gen 1, e.g. OnePlus 11R) is now listed with the
 devices that need a custom Turnip driver, in the README and in the message the game shows at start.

@@ -2,6 +2,13 @@
 
 All releases of Forgotten Sands Android Recomp. The newest version is at the top.
 
+## 1.4.5 (2026-12-03)
+
+- Fixed: Upgrade Points did not add up (reported on GitHub). Levelling up showed the "new Upgrade Points" message, but
+  the Upgrade Menu always said 0 points, so nothing could be bought. A piece of the game's code that tells which
+  upgrades are already bought was translated wrongly, so 11 of the upgrades counted as bought and used up every point
+  earned. Points earned before this version are not lost: they show up in the Upgrade Menu after updating.
+
 ## 1.4.4 (2026-11-30)
 
 - Changed: the Adreno 730 GPU (Snapdragon 8 Gen 1 / 8+ Gen 1, for example the OnePlus 11R; reported on GitHub) lacks
