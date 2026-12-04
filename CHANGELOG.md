@@ -2,6 +2,14 @@
 
 All releases of Forgotten Sands Android Recomp. The newest version is at the top.
 
+## 1.4.6 (2026-12-04)
+
+- Fixed: bought upgrades, XP and level were lost after quitting and restarting the game (reported on GitHub). The
+  game keeps them in the Xbox profile, not in the save file, and writes them there every time it saves. That data was
+  thrown away, so every restart began again at level 0 with nothing bought. It is now kept in the app's `user` folder
+  (`profile_settings.bin`) and given back to the game at the next start. Progress from before this version was never
+  stored, so XP and upgrades are kept from your first save on 1.4.6 onwards.
+
 ## 1.4.5 (2026-12-03)
 
 - Fixed: Upgrade Points did not add up (reported on GitHub). Levelling up showed the "new Upgrade Points" message, but
