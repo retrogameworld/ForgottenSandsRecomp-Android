@@ -1,6 +1,6 @@
 # Forgotten Sands Android Recomp
 
-**Version 1.4.6** - see the [changelog](CHANGELOG.md).
+**Version 1.4.7** - see the [changelog](CHANGELOG.md).
 
 An unofficial native **Android** port of **Prince of Persia: The Forgotten Sands** (Xbox 360), made by static
 recompilation. The game's Xbox 360 program was translated into native ARM64 code, and the console's graphics, sound,
@@ -104,6 +104,9 @@ then goes back to the device's own driver by itself. Custom drivers only work on
 ## Changelog
 
 The full history is in [CHANGELOG.md](CHANGELOG.md). Latest version:
+
+**1.4.7 (2026-12-04)** - old saves no longer pile up (they are deleted after each new save is written); longer
+play sessions tested without crashes or memory growth.
 
 **1.4.6 (2026-12-04)** - bought upgrades, XP and level are now kept after restarting the game (they were lost at
 every restart). Kept from your first save on 1.4.6 onwards.

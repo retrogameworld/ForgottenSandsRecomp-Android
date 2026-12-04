@@ -2,6 +2,16 @@
 
 All releases of Forgotten Sands Android Recomp. The newest version is at the top.
 
+## 1.4.7 (2026-12-04)
+
+- Fixed: every checkpoint left an old save behind (about 1 MB each), so the save folder kept growing. Old saves are
+  now deleted again, like on the console, but only after the new save has been written completely, so a crash while
+  saving can never lose your progress. Saves left over from earlier versions are cleared at your first save on this
+  version; the save the game loads is always kept.
+- Fixed: a system function the game uses to compare file paths always answered "equal". It now compares them
+  properly.
+- Tested: longer play sessions (15-20 minutes of continuous play) without crashes and without memory growth.
+
 ## 1.4.6 (2026-12-04)
 
 - Fixed: bought upgrades, XP and level were lost after quitting and restarting the game (reported on GitHub). The
